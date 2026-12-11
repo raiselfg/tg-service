@@ -1,0 +1,14 @@
+[project]
+name = "tg-service"
+version = "0.1.0"
+requires-python = ">=3.15"
+dependencies = [
+    "aiogram[proxy]>=3.34.0",
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "fastapi>=0.166.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "sqlalchemy[asyncio]>=2.1.10",
+    "uvicorn>=0.56.0",
+]

@@ -1,0 +1,41 @@
+from fastapi import APIRouter, HTTPException, status
+
+from app.api.dependencies import TgServiceDep
+from app.schema import BindingCheckResponse, BindingResponse, TgRequest, TgResponse
+from app.service import FailedToBind, MessageDeliveryError
+
+
+router = APIRouter(prefix="/tg", tags=["tg"])
+
+@router.post("/send-message", response_model=TgResponse, status_code=status.HTTP_200_OK)
+async def send_message(payload: TgRequest, service: TgServiceDep) -> TgResponse:
+    try:
+        return await service.send_message(payload.text)
+    except MessageDeliveryError:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not send message through Telegram",
+        )
+    except FailedToBind:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Admin is not binded to Telegram",
+        )
+
+@router.post(path="/binding", response_model=BindingResponse, status_code=status.HTTP_200_OK)
+async def bind(service: TgServiceDep) -> BindingResponse:
+    try:
+        return await service.create_binding()
+    except FailedToBind:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Admin is already binded to Telegram",
+        )
+
+@router.delete(path="/binding", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_binding(service: TgServiceDep) -> None:
+    await service.remove_binding()
+
+@router.get(path="/binding", response_model=BindingCheckResponse, status_code=status.HTTP_200_OK)
+async def get_bind(service: TgServiceDep) -> BindingCheckResponse:
+    return await service.get_binding_status()

@@ -23,11 +23,13 @@ class TgService():
 
     async def send_message(self, text: str) -> TgResponse:
         try:
-            binding = await self.repository.get_chat_binding()
-            if binding is None or binding.chat_id is None:
-                raise FailedToBind("No tg bind")
-
-            msg = await self.bot.send_message(chat_id=binding.chat_id, text=text)
+            async with self.db.begin():
+                binding = await self.repository.get_chat_binding()
+                if binding is None or binding.chat_id is None:
+                    raise FailedToBind("No tg bind")
+                chat_id = binding.chat_id
+                
+            msg = await self.bot.send_message(chat_id=chat_id, text=text)
         except TelegramAPIError as exc:
             raise MessageDeliveryError("Telegram message delivery failed") from exc
 

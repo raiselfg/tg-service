@@ -5,7 +5,7 @@ from app.schema import BindingCheckResponse, BindingResponse, TgRequest, TgRespo
 from app.service import FailedToBind, MessageDeliveryError
 
 
-router = APIRouter(prefix="/tg", tags=["tg"])
+router = APIRouter(prefix="/telegram", tags=["telegram"])
 
 @router.post("/send-message", response_model=TgResponse, status_code=status.HTTP_200_OK)
 async def send_message(payload: TgRequest, service: TgServiceDep) -> TgResponse:

@@ -1,15 +1,18 @@
+from collections.abc import AsyncIterator
 from typing import Annotated
 
-from aiogram import Bot
-from fastapi import Depends, Request
+from aiogram import Bot, Dispatcher
+from fastapi import Depends, HTTPException, Header, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.db import get_db
 from app.service import TgService
 
-DbDep = Annotated[AsyncSession, Depends(get_db)]
+async def get_db(request: Request) -> AsyncIterator[AsyncSession]:
+    async with request.app.state.session_factory() as session:
+        yield session
 
+DbDep = Annotated[AsyncSession, Depends(get_db)]
 
 async def get_app_settings(request: Request) -> Settings:
     return request.app.state.settings
@@ -22,7 +25,18 @@ async def get_bot(request: Request) -> Bot:
 
 BotDep = Annotated[Bot, Depends(get_bot)]
 
+async def get_dispatcher(request: Request) -> Dispatcher:
+    return request.app.state.dispatcher
+
+DispatcherDep = Annotated[Dispatcher, Depends(get_dispatcher)]
+
 async def get_tg_service(db: DbDep, bot: BotDep, settings: SettingsDep) -> TgService:
-    return TgService(db, bot, bot_username=settings.telegram_bot_username)
+    return TgService(db=db, bot=bot, bot_username=settings.telegram_bot_username)
 
 TgServiceDep = Annotated[TgService, Depends(get_tg_service)]
+
+async def verify_webhook_secret(settings: SettingsDep, secret: Annotated[str | None, Header(alias="X-Telegram-Bot-Api-Secret-Token")] = None) -> None:
+    if not secret or secret != settings.telegram_webhook_secret.get_secret_value():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
+
+WebhookDep = Depends(verify_webhook_secret)

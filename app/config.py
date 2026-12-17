@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -9,7 +9,7 @@ from sqlalchemy import URL
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
-    app_env: Literal["development", "production"]
+    app_env: Literal["dev", "prod"]
 
     pg_user: str
     pg_password: SecretStr
@@ -18,8 +18,10 @@ class Settings(BaseSettings):
     pg_host: str
 
     telegram_bot_token: SecretStr
-    telegram_bot_username: str = Field(min_length=1)
+    telegram_bot_username: str
     telegram_proxy_url: SecretStr
+    telegram_webhook_url: str
+    telegram_webhook_secret: SecretStr
 
     @property
     def database_url(self) -> URL:
@@ -34,4 +36,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # pyright: ignore[reportCallIssue]
+    return Settings()

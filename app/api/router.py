@@ -1,13 +1,18 @@
+from aiogram.types import Update
 from fastapi import APIRouter, HTTPException, status
 
-from app.api.dependencies import TgServiceDep
+from app.api.dependencies import BotDep, DispatcherDep, TgServiceDep, WebhookDep
 from app.schema import BindingCheckResponse, BindingResponse, TgRequest, TgResponse
 from app.service import FailedToBind, MessageDeliveryError
 
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 
-@router.post("/send-message", response_model=TgResponse, status_code=status.HTTP_200_OK)
+@router.post("/webhook", status_code=status.HTTP_204_NO_CONTENT, dependencies=[WebhookDep])
+async def webhook(payload: Update, dispatcher: DispatcherDep, bot: BotDep, service: TgServiceDep):
+    await dispatcher.feed_update(bot=bot, update=payload, service=service)
+
+@router.post("/message", response_model=TgResponse, status_code=status.HTTP_200_OK)
 async def send_message(payload: TgRequest, service: TgServiceDep) -> TgResponse:
     try:
         return await service.send_message(payload.text)

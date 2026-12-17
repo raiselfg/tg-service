@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     pg_user: str
     pg_password: SecretStr
     pg_db: str
-    pg_port: int
+    pg_port: int = Field(ge=1, le=65535)
     pg_host: str
 
     telegram_bot_token: SecretStr
@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     telegram_proxy_url: SecretStr
     telegram_webhook_url: str
     telegram_webhook_secret: SecretStr
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_missing_value(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("Value must not be empty")
+        return value
 
     @property
     def database_url(self) -> URL:
@@ -34,6 +41,7 @@ class Settings(BaseSettings):
             database=self.pg_db,
         )
 
+
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # pyright: ignore[reportCallIssue]

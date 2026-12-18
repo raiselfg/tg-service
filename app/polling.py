@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, suppress
 
 from aiogram import Bot, Dispatcher
@@ -36,19 +36,17 @@ async def polling(
     bot: Bot,
     session_factory: async_sessionmaker[AsyncSession],
     bot_username: str,
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None]:
     dispatcher = Dispatcher(session_factory=session_factory, bot_username=bot_username)
     dispatcher.include_router(create_bot_router())
-    task = asyncio.create_task(
-        _run(dispatcher, bot), name="telegram-polling", eager_start=True
-    )
+    task = asyncio.create_task(_run(dispatcher, bot), name="telegram-polling", eager_start=True)
     try:
         yield
     finally:
         if not task.done():
-            # No active dispatcher while waiting to retry a failed connection.
-            with suppress(RuntimeError):
+            try:
                 await dispatcher.stop_polling()
-            task.cancel()
+            except RuntimeError:  # Between attempts, no dispatcher is running.
+                task.cancel()
         with suppress(asyncio.CancelledError):
             await task

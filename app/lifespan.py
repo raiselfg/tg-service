@@ -5,11 +5,13 @@ from fastapi import FastAPI
 from app.telegram import create_bot
 from app.config import get_settings
 from app.db import create_database
+from app.diagnostics import configure_logging
 from app.polling import polling
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_logging()
     settings = get_settings()
     app.state.settings = settings
 

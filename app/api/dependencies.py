@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+import hmac
 from typing import Annotated
 
 from aiogram import Bot, Dispatcher
@@ -36,7 +37,9 @@ async def get_tg_service(db: DbDep, bot: BotDep, settings: SettingsDep) -> TgSer
 TgServiceDep = Annotated[TgService, Depends(get_tg_service)]
 
 async def verify_webhook_secret(settings: SettingsDep, secret: Annotated[str | None, Header(alias="X-Telegram-Bot-Api-Secret-Token")] = None) -> None:
-    if not secret or secret != settings.telegram_webhook_secret.get_secret_value():
+    if not secret or not hmac.compare_digest(secret, settings.telegram_webhook_secret.get_secret_value()):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
 
-WebhookDep = Depends(verify_webhook_secret)
+async def verify_api_key(settings: SettingsDep, api_key: Annotated[str | None, Header(alias="x-api-key")] = None) -> None:
+    if not api_key or not hmac.compare_digest(api_key, settings.api_key.get_secret_value()):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)

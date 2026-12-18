@@ -1,14 +1,15 @@
 from aiogram.types import Update
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api.dependencies import BotDep, DispatcherDep, TgServiceDep, WebhookDep
+from app.api.dependencies import BotDep, DispatcherDep, TgServiceDep, verify_api_key, verify_webhook_secret
 from app.schema import BindingCheckResponse, BindingResponse, TgRequest, TgResponse
 from app.service import FailedToBind, MessageDeliveryError
 
 
-router = APIRouter(prefix="/telegram", tags=["telegram"])
+router = APIRouter(prefix="/telegram", tags=["telegram"], dependencies=[Depends(verify_api_key)])
+webhook_router = APIRouter(prefix="/telegram/webhook", tags=["telegram-webhook"], dependencies=[Depends(verify_webhook_secret)])
 
-@router.post("/webhook", status_code=status.HTTP_204_NO_CONTENT, dependencies=[WebhookDep])
+@webhook_router.post("", status_code=status.HTTP_204_NO_CONTENT)
 async def webhook(payload: Update, dispatcher: DispatcherDep, bot: BotDep, service: TgServiceDep):
     await dispatcher.feed_update(bot=bot, update=payload, service=service)
 

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 
 from app.config import get_settings
 from app.lifespan import lifespan
-from app.api.router import router, webhook_router
+from app.api.router import router
 
 settings = get_settings()
 
@@ -16,4 +16,3 @@ app = FastAPI(
 )
 
 app.include_router(router)
-app.include_router(webhook_router)

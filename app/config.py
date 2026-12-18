@@ -20,8 +20,7 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr
     telegram_bot_username: str
     telegram_proxy_url: SecretStr
-    telegram_webhook_url: str
-    telegram_webhook_secret: SecretStr
+
     api_key: SecretStr
 
     @field_validator("*", mode="before")

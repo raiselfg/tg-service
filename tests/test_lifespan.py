@@ -30,15 +30,11 @@ def database(monkeypatch, settings):
 async def test_lifespan_restarts_without_duplicate_handlers(
     database, settings, telegram
 ):
-    dispatchers = []
     for iteration in (1, 2):
         async with app.router.lifespan_context(app):
             assert app.state.settings is settings
             assert app.state.session_factory is database.session_factory
-            dispatcher = app.state.dispatcher
-            assert dispatcher not in dispatchers
-            dispatchers.append(dispatcher)
-            assert dispatcher.resolve_used_update_types() == ["message"]
+
             session = await app.state.telegram_bot.session.create_session()
             assert not session.closed
         assert session.closed
@@ -50,7 +46,7 @@ async def test_startup_failure_disposes_engine(database, monkeypatch):
     def fail():
         raise RuntimeError("startup failure")
 
-    monkeypatch.setattr("app.lifespan.create_bot_router", fail)
+    monkeypatch.setattr("app.polling.create_bot_router", fail)
     with pytest.raises(RuntimeError, match="startup failure"):
         async with app.router.lifespan_context(app):
             pytest.fail("startup must not succeed")

@@ -1,4 +1,6 @@
+import asyncio
 import os
+
 import secrets
 import subprocess
 import time
@@ -9,28 +11,33 @@ from uuid import uuid4
 import httpx
 import pytest
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.methods import GetMe, GetUpdates
+from aiogram.types import BotFullInfo
 from alembic.config import Config
 from pydantic import SecretStr
 
 from alembic import command
 from app.config import Settings
 
+# app.main selects routes at import time. Never load local credentials in tests.
+with patch("app.config.get_settings", return_value=Settings.model_construct(app_env="dev")):
+    import app.main
+
 
 @pytest.fixture(scope="session")
 def settings():
     # Bypass BaseSettings sources entirely: never load the developer's .env.
     return Settings.model_construct(
-        app_env="development",
+        app_env="dev",
+        api_key=SecretStr("offline_internal_only"),
         pg_host="127.0.0.1",
         pg_port=1,
         pg_user="postgres",
         pg_password=SecretStr(secrets.token_urlsafe(24)),
-        pg_db="webhook_template",
+        pg_db="telegram_template",
         telegram_bot_username="offline_test_bot",
         telegram_bot_token=SecretStr("123456:offline_test_only"),
         telegram_proxy_url=SecretStr("http://127.0.0.1:1"),
-        telegram_webhook_url="https://example.invalid/telegram/webhook",
-        telegram_webhook_secret=SecretStr("local_webhook_only"),
     )
 
 
@@ -38,7 +45,17 @@ def settings():
 def telegram(monkeypatch):
     # Keep aiogram filters, dispatch, method construction and session management real.
     transport = AsyncMock(side_effect=AssertionError("Unexpected Telegram API request"))
-    monkeypatch.setattr(AiohttpSession, "make_request", transport)
+
+    async def request(self, bot, method, **kwargs):
+        if isinstance(method, GetMe):
+            return BotFullInfo.model_construct(
+                id=123456, is_bot=True, first_name="Offline", username="offline_test_bot"
+            )
+        if isinstance(method, GetUpdates):
+            await asyncio.Future()
+        return await transport(bot, method, **kwargs)
+
+    monkeypatch.setattr(AiohttpSession, "make_request", request)
     return transport
 
 
@@ -116,7 +133,8 @@ async def client(db_settings, monkeypatch):
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(
-            transport=transport, base_url="http://test"
+            transport=transport, base_url="http://test",
+            headers={"X-API-Key": db_settings.api_key.get_secret_value()},
         ) as http:
             yield http
 
@@ -126,13 +144,6 @@ def sessions(client):
     from app.main import app
 
     return app.state.session_factory
-
-
-@pytest.fixture
-def headers(settings):
-    return {
-        "X-Telegram-Bot-Api-Secret-Token": settings.telegram_webhook_secret.get_secret_value()
-    }
 
 
 @pytest.fixture
